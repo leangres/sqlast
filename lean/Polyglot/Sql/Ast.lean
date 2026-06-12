@@ -239,4 +239,59 @@ structure SelectQuery (ExtSrc : Type) (ExtExpr : Type) where
     extension hatches if a second consumer wants them.
 -/
 
+/-! ## Comments
+
+    The comment shapes a DDL emitter produces, mirroring
+    `Polyglot.Core.Lir.Comment` so the OfLir lowering is a direct
+    constructor map. Carried at the module banner and as a
+    statement-level `Stmt.comment`. -/
+
+inductive Comment where
+  /-- A single `-- text` line. -/
+  | line     : String → Comment
+  /-- A run of adjacent `-- line` comments. -/
+  | block    : List String → Comment
+  /-- A `/* ... */` doc block. -/
+  | docBlock : List String → Comment
+deriving Repr
+
+/-! ## DDL statements — the closed set of top-level DDL forms the
+    dialect-independent emitter produces.
+
+    Unlike `Expr` / `SelectSource`, these forms carry no sub-`Expr`,
+    so they need no `Ext` parameter: the type names are already
+    rendered to strings by the lowering (SQL type names are a single
+    token and don't take generics). Dialect-typed DDL (PgType columns,
+    catalog-grounded refs) lives in dialect modules; this layer is the
+    ANSI-shape baseline used by the polyglot Lir → SQL projection. -/
+
+inductive Stmt where
+  /-- `CREATE DOMAIN <name> AS <typeSql>;` — a scalar domain over a
+      base type whose SQL spelling is already resolved to `typeSql`. -/
+  | createDomain  (name : String) (typeSql : String) : Stmt
+  /-- `CREATE TYPE <name> AS (<col> <typeSql>, ...);` — a composite
+      type. Columns are (name, rendered-type) pairs. -/
+  | createComposite (name : String) (cols : List (String × String)) : Stmt
+  /-- `CREATE TYPE <name> AS ENUM ('v1', 'v2', ...);` — an enum type.
+      Values are the bare labels; the renderer quotes them. -/
+  | createEnum    (name : String) (values : List String) : Stmt
+  /-- A standalone comment statement. -/
+  | comment       (c : Comment) : Stmt
+  /-- A verbatim DDL fragment passed through unchanged (the SQL raw
+      escape hatch — e.g. `CREATE INDEX ...` that has no dedicated
+      node in this minimal DDL surface). -/
+  | raw           (text : String) : Stmt
+deriving Repr
+
+/-! ## Module — the root of a SQL DDL file: an optional comment
+    banner followed by the DDL statements. This is the target type
+    of the Lir → SQL lowering and the input to `Polyglot.Sql.Render`. -/
+
+structure Module where
+  /-- Banner comments rendered ahead of the statements. -/
+  comments : List Comment := []
+  /-- The DDL statements, in source order. -/
+  stmts    : List Stmt := []
+deriving Repr
+
 end Polyglot.Sql.Ast
