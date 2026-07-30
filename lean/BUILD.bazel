@@ -1,0 +1,45 @@
+load("@rules_lean//lean:lean.bzl", "lean_library", "lean_olean_archive", "lean_test")
+
+# `Polyglot.Sql.Ast` — the dialect-neutral SQL AST, parameterised over a dialect
+# extension, plus its renderer.
+#
+# Compiled and published as oleans rather than shared as source. Consumers of the
+# Postgres dialect layer take ~200 raw source labels today and recompile the whole
+# model; the compiled seam replaces that with a fetched artifact. Measured in
+# rules_postgres 0.12.0 on its own AST core: 176 file-compiles to 26.
+#
+# Dep-free. `Ast.lean` imports nothing; `Render.lean` and `SqlSmoke.lean` import
+# only it. No mathlib, no batteries — do not add any.
+lean_library(
+    name = "sqlast",
+    srcs = [
+        "Polyglot/Sql/Ast.lean",
+        "Polyglot/Sql/Render.lean",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# The deployable artifact. One archive per (lean-version, os, arch): `.olean` is a
+# compacted heap image, so it is neither Lean-version- nor architecture-portable.
+# Publishing must be per-arch, and Lean rejects a mismatched olean loudly at use
+# rather than misbehaving quietly.
+#
+# Measured on the rules_postgres AST core, same toolchain: 3,232,109 bytes on
+# linux against 3,224,810 on darwin. Same sources, different bytes — which is the
+# concrete reason a single-arch publish is not enough.
+lean_olean_archive(
+    name = "sqlast_oleans",
+    library = ":sqlast",
+    visibility = ["//visibility:public"],
+)
+
+# Consumes the COMPILED library via `deps` rather than re-listing sources, so this
+# exercises the seam a downstream module will actually use — not just that the
+# sources type-check.
+lean_test(
+    name = "smoke_test",
+    srcs = ["Polyglot/SqlSmoke.lean"],
+    entry = "Polyglot/SqlSmoke.lean",
+    visibility = ["//visibility:public"],
+    deps = [":sqlast"],
+)
