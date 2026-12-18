@@ -9,7 +9,7 @@ either modifying this file or losing the type-level distinction
 between generic and dialect-specific shapes.
 
 Pattern A in the SQL-split design (`tools-audit-sql-split-design.md`
-in the Aion rfcs repo): extension via type parameter, mutual
+in the Gnomon rfcs repo): extension via type parameter, mutual
 recursion threads sub-Exprs through the `Ext` hatch. Sibling to
 `Polyglot.C.Ast` + `Polyglot.Python.Ast` in atlas role, but unlike
 those (which are monolithic per-language) this one is shared.
@@ -23,9 +23,9 @@ which:
     `abbrev SelectSource := Polyglot.Sql.Ast.SelectSource
       SelectSourceExt ExprExt`
 
-POC proof in `lean/Aion/_draft/SqlSplit/` (Aion repo); arrives
+POC proof in `lean/Gnomon/_draft/SqlSplit/` (Gnomon repo); arrives
 as part of PgAst extraction Phase 1b, ~2026-06-01. See
-`narrative/sql-split-phase-1b-execution-plan.md` in Aion.
+`narrative/sql-split-phase-1b-execution-plan.md` in Gnomon.
 -/
 
 namespace Polyglot.Sql.Ast
@@ -34,7 +34,7 @@ namespace Polyglot.Sql.Ast
 
     The closed sum of literal values an emitter can produce. Replaces
     a per-emitter string-smuggling escape hatch (Tightening A of the
-    Aion libpg_query integration). Dialect-specific literals (PG's
+    Gnomon libpg_query integration). Dialect-specific literals (PG's
     `infinity` timestamp value, MySQL's date literals) belong in the
     dialect's `Ext` constructors, not here. -/
 inductive LitConst where
@@ -74,7 +74,7 @@ def JoinKind.toSql : JoinKind → String
 
     Sub-Exprs in the extension hatch cycle through `Ext` (which
     will be a dialect-specific inductive whose constructors carry
-    `Expr Ext` sub-fields). Pattern A — see the Aion design doc. -/
+    `Expr Ext` sub-fields). Pattern A — see the Gnomon design doc. -/
 
 inductive Expr (Ext : Type) where
   -- Leaves
