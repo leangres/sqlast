@@ -1,0 +1,89 @@
+name: boston
+
+# The same Lean targets as ci.yml, built remotely on Boston's build server.
+#
+# Only for main. This repository is public, and the runners' group on GitHub admits this file
+# from refs/heads/main only: from any other branch or a pull request the job would wait
+# forever, so don't add pull request triggers. Pull requests are checked by ci.yml.
+
+# Started by hand until a first run has passed. Then it gets `push` to main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: boston-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: lean library + olean archive (boston)
+    if: github.ref == 'refs/heads/main'
+    runs-on: boston-linux-x64-leangres
+    timeout-minutes: 30
+    env:
+      TOKEN_FILE: /tmp/rbe-token
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The first pass reads the profile and says where to sign in, the second checks the
+      # sign-in and writes the Bazel configuration.
+      - uses: tomato-bazel/setup-tbzl@v1
+        with:
+          tenant: leangres
+          plane: tbzl-boston
+          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-f3be43e7095d/tbzl-boston-leangres.json
+          phase: resolve
+
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
+        with:
+          role-to-assume: arn:aws:iam::394050190195:role/tbzl-leangres-ci
+          aws-region: us-east-1
+
+      - name: Sign in to the build server
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          import base64, json, os, subprocess, urllib.parse, urllib.request
+
+          secret = json.loads(subprocess.run(
+              ["aws", "secretsmanager", "get-secret-value",
+               "--secret-id", "tbzl-build-plane/rbe-ci-client",
+               "--query", "SecretString", "--output", "text"],
+              check=True, capture_output=True, text=True).stdout)
+          print(f"::add-mask::{secret['client_secret']}")
+          basic = base64.b64encode(
+              f"{secret['client_id']}:{secret['client_secret']}".encode()).decode()
+          print(f"::add-mask::{basic}")
+          body = urllib.parse.urlencode({
+              "grant_type": "client_credentials", "scope": os.environ["RBE_TOKEN_SCOPE"]})
+          request = urllib.request.Request(
+              os.environ["RBE_TOKEN_URL"], data=body.encode(),
+              headers={"Authorization": f"Basic {basic}",
+                       "Content-Type": "application/x-www-form-urlencoded"})
+          token = json.load(urllib.request.urlopen(request, timeout=30))["access_token"]
+          print(f"::add-mask::{token}")
+          with open(os.environ["TOKEN_FILE"], "w") as out:
+              out.write(token)
+          PY
+
+      - uses: tomato-bazel/setup-tbzl@v1
+        id: tbzl
+        with:
+          tenant: leangres
+          plane: tbzl-boston
+          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-f3be43e7095d/tbzl-boston-leangres.json
+          token-file: ${{ env.TOKEN_FILE }}
+
+      - name: Build and test
+        env:
+          BAZELRC: ${{ steps.tbzl.outputs.bazelrc }}
+        run: |
+          bazel --bazelrc="$BAZELRC" test //lean:smoke_test --test_output=errors
+          bazel --bazelrc="$BAZELRC" build //lean:sqlast_oleans
