@@ -4,11 +4,10 @@ name: boston
 #
 # Only for main. This repository is public, and the runners' group on GitHub admits this file
 # from refs/heads/main only: from any other branch or a pull request the job would wait
-# forever, so don't add triggers here. Pull requests are checked by ci.yml.
+# forever, so don't add pull request triggers. Pull requests are checked by ci.yml.
 
+# Started by hand until a first run has passed. Then it gets `push` to main.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,7 +37,7 @@ jobs:
         with:
           tenant: leangres
           plane: tbzl-boston
-          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-latest/tbzl-boston-leangres.json
+          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-f3be43e7095d/tbzl-boston-leangres.json
           phase: resolve
 
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
@@ -79,7 +78,7 @@ jobs:
         with:
           tenant: leangres
           plane: tbzl-boston
-          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-latest/tbzl-boston-leangres.json
+          config-url: https://github.com/tomato-bazel/setup-tbzl/releases/download/setuptbzl-f3be43e7095d/tbzl-boston-leangres.json
           token-file: ${{ env.TOKEN_FILE }}
 
       - name: Build and test
