@@ -93,6 +93,12 @@ This module doesn't model Postgres — tagging it `17.6.0` would imply a couplin
 that doesn't exist, and would force consumers through a `compatibility_level`
 bump on every Postgres major for no content change.
 
+## Working on this module
+
+[`AGENTS.md`](AGENTS.md) has the rules and commands for people and coding agents.
+[`openspec/`](openspec/README.md) says what the module does today, with the test that
+shows it, and holds the planned changes.
+
 ## Provenance
 
 Carved from [`fastverk/polyglot`](https://github.com/fastverk/polyglot) with
