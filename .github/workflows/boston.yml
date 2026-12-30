@@ -6,8 +6,9 @@ name: boston
 # from refs/heads/main only: from any other branch or a pull request the job would wait
 # forever, so don't add pull request triggers. Pull requests are checked by ci.yml.
 
-# Started by hand until a first run has passed. Then it gets `push` to main.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
